@@ -32,7 +32,7 @@ export default function Signup({ onSwitchToLogin, showToast }) {
     try {
       const requestBody = {
         email: email,
-        phone: phone,
+        phoneNumber: phone,
         fullName: fullName,
         username: username,
         password: password,
@@ -55,8 +55,17 @@ export default function Signup({ onSwitchToLogin, showToast }) {
           onSwitchToLogin();
         }, 1500);
       } else {
-        const errorMsg = data.message || data.error || 'Registration failed. Check inputs.';
+        // Extract validation errors if returned as an array or object
+        let errorMsg = 'Registration failed. Check inputs.';
+        if (data.errors && Array.isArray(data.errors)) {
+          errorMsg = data.errors.map(err => err.msg || err.message).join(', ');
+        } else if (Array.isArray(data)) {
+          errorMsg = data.map(err => err.msg || err.message).join(', ');
+        } else {
+          errorMsg = data.message || data.error || errorMsg;
+        }
         showToast(errorMsg, 'error');
+        console.error('Registration validation failed:', data);
       }
     } catch (err) {
       console.error(err);

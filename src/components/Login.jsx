@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 
-export default function Login({ onSwitchToSignup, showToast }) {
+export default function Login({ onSwitchToSignup, onLoginSuccess, showToast }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -51,9 +51,21 @@ export default function Login({ onSwitchToSignup, showToast }) {
         if (data.token || (data.data && data.data.token)) {
           localStorage.setItem('instakilo_token', data.token || data.data.token);
         }
+        setTimeout(() => {
+          onLoginSuccess();
+        }, 1000);
       } else {
-        const errorMsg = data.message || data.error || 'Invalid credentials or login failed';
+        // Extract validation errors if returned as an array or object
+        let errorMsg = 'Invalid credentials or login failed';
+        if (data.errors && Array.isArray(data.errors)) {
+          errorMsg = data.errors.map(err => err.msg || err.message).join(', ');
+        } else if (Array.isArray(data)) {
+          errorMsg = data.map(err => err.msg || err.message).join(', ');
+        } else {
+          errorMsg = data.message || data.error || errorMsg;
+        }
         showToast(errorMsg, 'error');
+        console.error('Login validation failed:', data);
       }
     } catch (err) {
       console.error(err);
