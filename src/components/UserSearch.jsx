@@ -47,15 +47,30 @@ export default function UserSearch({ onUserSelect, onClose }) {
         // Suggestions may fail, continue
       }
 
-      const users = Array.from(authorMap.values());
-      // Sort by followers count (descending) — use followersCount or followers.length if available
-      users.sort((a, b) => {
-        const aFollowers = a.followersCount || a.followers?.length || 0;
-        const bFollowers = b.followersCount || b.followers?.length || 0;
+      // Fetch individual profiles to get real followers count
+      const usernames = Array.from(authorMap.keys()).slice(0, 25); // Limit to 25 to avoid too many requests
+      const profilePromises = usernames.map(async (username) => {
+        try {
+          const res = await api.getProfile(username);
+          const profile = res.data || res.user || res;
+          return profile;
+        } catch {
+          return authorMap.get(username); // fallback to what we already have
+        }
+      });
+
+      const profiles = await Promise.all(profilePromises);
+      
+      // Sort by followers count (descending) — most followers first
+      profiles.sort((a, b) => {
+        const aFollowers = a?.followersCount || a?.followers?.length || 0;
+        const bFollowers = b?.followersCount || b?.followers?.length || 0;
         return bFollowers - aFollowers;
       });
 
-      setPopularUsers(users.slice(0, 20)); // Top 20
+      // Filter valid users and store with follower count
+      const validProfiles = profiles.filter(p => p && p.username);
+      setPopularUsers(validProfiles.slice(0, 20)); // Top 20
     } catch (err) {
       console.error('Failed to load popular users:', err);
     } finally {
@@ -165,7 +180,13 @@ export default function UserSearch({ onUserSelect, onClose }) {
                 <p className="text-[11px] text-gray-500 dark:text-neutral-400 truncate">{user.fullName || 'User Profile'}</p>
               </div>
               {!query.trim() && (
-                <span className="text-[10px] text-gray-400 dark:text-neutral-500 font-medium">Popular</span>
+                <span className="text-[10px] text-gray-400 dark:text-neutral-500 font-medium whitespace-nowrap">
+                  {(() => {
+                    const count = user.followersCount || user.followers?.length || 0;
+                    if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
+                    return count;
+                  })()} followers
+                </span>
               )}
             </div>
           ))

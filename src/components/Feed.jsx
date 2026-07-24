@@ -22,7 +22,8 @@ export default function Feed({ me, showToast }) {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
-  const [posts, setPosts] = useState([]);
+  const [followingPosts, setFollowingPosts] = useState([]);
+  const [otherPosts, setOtherPosts] = useState([]);
   const [storyGroups, setStoryGroups] = useState([]);
   const [suggestions, setSuggestions] = useState([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
@@ -53,13 +54,20 @@ export default function Feed({ me, showToast }) {
   const loadFeed = async () => {
     setIsLoadingFeed(true);
     try {
-      let data = await api.getFeed();
-      let fetchedPosts = data.data || data.posts || data || [];
-      if (fetchedPosts.length === 0) {
-        data = await api.getAllPosts();
-        fetchedPosts = data.data || data.posts || data || [];
-      }
-      setPosts(fetchedPosts);
+      // 1. Fetch following posts (feed)
+      const feedData = await api.getFeed().catch(() => ({ data: [] }));
+      const feedList = feedData.data || feedData.posts || feedData || [];
+
+      // 2. Fetch all posts
+      const allData = await api.getAllPosts().catch(() => ({ data: [] }));
+      const allList = allData.data || allData.posts || allData || [];
+
+      // 3. Filter out feed posts from all posts to get "other posts"
+      const feedIds = new Set(feedList.map(p => p._id));
+      const otherList = allList.filter(p => !feedIds.has(p._id));
+
+      setFollowingPosts(feedList);
+      setOtherPosts(otherList);
     } catch (err) {
       console.error('Failed to load feed:', err);
       showToast('Failed to load feed', 'error');
@@ -178,18 +186,18 @@ export default function Feed({ me, showToast }) {
   const handleLikePost = async (postId, currentlyLiked) => {
     // Optimistic update
     const myId = me?._id || me?.id;
-    setPosts(prev => prev.map(p => {
-      if (p._id === postId) {
-        let newLikes = [...(p.likes || [])];
-        if (currentlyLiked) {
-          newLikes = newLikes.filter(l => (l._id || l) !== myId);
-        } else {
-          newLikes.push(myId);
-        }
-        return { ...p, likes: newLikes };
+    const updater = (p) => {
+      let newLikes = [...(p.likes || [])];
+      if (currentlyLiked) {
+        newLikes = newLikes.filter(l => (l._id || l) !== myId);
+      } else {
+        newLikes.push(myId);
       }
-      return p;
-    }));
+      return { ...p, likes: newLikes };
+    };
+
+    setFollowingPosts(prev => prev.map(p => p._id === postId ? updater(p) : p));
+    setOtherPosts(prev => prev.map(p => p._id === postId ? updater(p) : p));
 
     try {
       if (currentlyLiked) {
@@ -209,7 +217,7 @@ export default function Feed({ me, showToast }) {
     const lastTap = lastTapRef.current[postId] || 0;
     if (now - lastTap < 300) {
       // It's a double tap
-      const post = posts.find(p => p._id === postId);
+      const post = followingPosts.find(p => p._id === postId) || otherPosts.find(p => p._id === postId);
       if (post && !isPostLikedByMe(post)) {
         handleLikePost(postId, false);
       }
@@ -232,7 +240,8 @@ export default function Feed({ me, showToast }) {
   const handleDeletePost = async (postId) => {
     try {
       await api.deletePost(postId);
-      setPosts(prev => prev.filter(p => p._id !== postId));
+      setFollowingPosts(prev => prev.filter(p => p._id !== postId));
+      setOtherPosts(prev => prev.filter(p => p._id !== postId));
       showToast('Post deleted', 'success');
       setPostMenuOpen(null);
     } catch (err) {
@@ -243,7 +252,9 @@ export default function Feed({ me, showToast }) {
   const handleEditPost = async (postId) => {
     try {
       const updated = await api.editPost(postId, { caption: editCaption });
-      setPosts(prev => prev.map(p => p._id === postId ? { ...p, caption: editCaption } : p));
+      const updater = (p) => ({ ...p, caption: editCaption });
+      setFollowingPosts(prev => prev.map(p => p._id === postId ? updater(p) : p));
+      setOtherPosts(prev => prev.map(p => p._id === postId ? updater(p) : p));
       setEditingPostId(null);
       showToast('Post updated', 'success');
     } catch (err) {
@@ -260,16 +271,194 @@ export default function Feed({ me, showToast }) {
       const res = await api.addComment(postId, { text });
       const newComment = res.data || res.comment || { _id: Date.now(), text, author: me, createdAt: new Date().toISOString() };
       
-      setPosts(prev => prev.map(p => {
-        if (p._id === postId) {
-          return { ...p, comments: [...(p.comments || []), newComment] };
-        }
-        return p;
-      }));
+      const updater = (p) => ({ ...p, comments: [...(p.comments || []), newComment] });
+      setFollowingPosts(prev => prev.map(p => p._id === postId ? updater(p) : p));
+      setOtherPosts(prev => prev.map(p => p._id === postId ? updater(p) : p));
       setCommentInputs(prev => ({ ...prev, [postId]: '' }));
     } catch (err) {
       showToast('Failed to post comment', 'error');
     }
+  };
+
+  const renderPostCard = (post) => {
+    const isLiked = isPostLikedByMe(post);
+    const myId = me?._id || me?.id;
+    const isMyPost = (post.author?._id || post.author) === myId;
+    const authorUser = post.author || {};
+    const commentsCount = post.comments?.length || 0;
+
+    return (
+      <article key={post._id} className="border border-gray-200 dark:border-neutral-800 rounded-lg bg-white dark:bg-neutral-900 overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between p-3 relative">
+          <div className="flex items-center gap-2">
+            <div 
+              onClick={() => navigate(`/${authorUser.username}`)}
+              className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-400 to-purple-600 p-[1.5px] cursor-pointer"
+            >
+              <div className="w-full h-full rounded-full bg-white dark:bg-neutral-950 p-[1px]">
+                {authorUser.profilePicture ? (
+                  <img src={authorUser.profilePicture} alt="avatar" className="w-full h-full rounded-full object-cover" />
+                ) : (
+                  <div className="w-full h-full rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs uppercase">
+                    {authorUser.username?.[0] || 'U'}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <span 
+                onClick={() => navigate(`/${authorUser.username}`)}
+                className="text-xs font-semibold hover:underline cursor-pointer text-gray-900 dark:text-neutral-100"
+              >
+                {authorUser.username}
+              </span>
+              <span className="text-[10px] text-gray-500">• {timeAgo(post.createdAt)}</span>
+            </div>
+          </div>
+          <MoreHorizontal 
+            className="w-5 h-5 text-gray-500 cursor-pointer" 
+            onClick={() => setPostMenuOpen(postMenuOpen === post._id ? null : post._id)}
+          />
+
+          {/* 3-dot Menu Dropdown */}
+          {postMenuOpen === post._id && (
+            <div className="absolute right-3 top-10 w-32 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded shadow-lg z-20 text-sm overflow-hidden animate-scale-in">
+              {isMyPost ? (
+                <>
+                  <button 
+                    className="w-full text-left px-4 py-2 text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold cursor-pointer"
+                    onClick={() => handleDeletePost(post._id)}
+                  >
+                    Delete
+                  </button>
+                  <button 
+                    className="w-full text-left px-4 py-2 text-gray-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                    onClick={() => {
+                      setEditingPostId(post._id);
+                      setEditCaption(post.caption || '');
+                      setPostMenuOpen(null);
+                    }}
+                  >
+                    Edit
+                  </button>
+                </>
+              ) : (
+                <button className="w-full text-left px-4 py-2 text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold cursor-pointer">
+                  Report
+                </button>
+              )}
+              <button 
+                className="w-full text-left px-4 py-2 text-gray-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer border-t border-gray-200 dark:border-neutral-800"
+                onClick={() => setPostMenuOpen(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Photo */}
+        <div 
+          className="w-full aspect-auto bg-neutral-100 dark:bg-neutral-800 relative select-none cursor-pointer overflow-hidden"
+          onClick={(e) => handleImageDoubleTap(post._id, e)}
+        >
+          {post.image ? (
+            <img src={post.image} alt="post" className="w-full h-full object-cover max-h-[600px]" />
+          ) : (
+            <div className="w-full aspect-square flex items-center justify-center text-gray-400">No Image</div>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="p-3">
+          <div className="flex justify-between items-center mb-2.5">
+            <div className="flex gap-4 text-gray-800 dark:text-neutral-200">
+              <button onClick={() => handleLikePost(post._id, isLiked)} className="cursor-pointer">
+                <Heart className={`w-6 h-6 transition-colors ${isLiked ? 'fill-red-500 text-red-500 animate-like-pop scale-110' : 'hover:text-gray-500'}`} />
+              </button>
+              <MessageCircle onClick={() => setSelectedPostId(post._id)} className="w-6 h-6 cursor-pointer hover:text-gray-500" />
+              <Send className="w-6 h-6 cursor-pointer hover:text-gray-500" />
+            </div>
+            <Bookmark 
+              onClick={() => handleSavePost(post._id)}
+              className={`w-6 h-6 cursor-pointer transition-colors ${savedPostIds.has(post._id) ? 'fill-gray-900 dark:fill-neutral-100 text-gray-900 dark:text-neutral-100' : 'text-gray-800 dark:text-neutral-200 hover:text-gray-500'}`} 
+            />
+          </div>
+
+          <p className="text-xs font-bold text-gray-900 dark:text-neutral-100">{(post.likes?.length || 0).toLocaleString()} likes</p>
+          
+          {/* Caption */}
+          {editingPostId === post._id ? (
+            <div className="mt-2 flex gap-2">
+              <input 
+                type="text" 
+                value={editCaption} 
+                onChange={(e) => setEditCaption(e.target.value)} 
+                className="flex-1 border border-gray-300 dark:border-neutral-700 rounded px-2 py-1 text-xs bg-transparent"
+                autoFocus
+              />
+              <button onClick={() => handleEditPost(post._id)} className="text-xs font-bold text-[#0095f6]">Save</button>
+              <button onClick={() => setEditingPostId(null)} className="text-xs text-gray-500">Cancel</button>
+            </div>
+          ) : (
+            post.caption && (
+              <p className="text-xs mt-1.5 leading-relaxed text-gray-900 dark:text-neutral-100 break-words">
+                <span 
+                  onClick={() => navigate(`/${authorUser.username}`)}
+                  className="font-semibold mr-1.5 hover:underline cursor-pointer"
+                >
+                  {authorUser.username}
+                </span>
+                {post.caption}
+              </p>
+            )
+          )}
+
+          {/* Comments Preview */}
+          {commentsCount > 0 && (
+            <button 
+              onClick={() => setSelectedPostId(post._id)}
+              className="text-[11px] text-gray-500 mt-1 hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer block"
+            >
+              View all {commentsCount} comments
+            </button>
+          )}
+          {post.comments?.slice(-2).map((comm, idx) => (
+            <p key={comm._id || idx} className="text-xs mt-1 text-gray-900 dark:text-neutral-100">
+              <span 
+                onClick={() => navigate(`/${comm.author?.username}`)}
+                className="font-semibold mr-1.5 hover:underline cursor-pointer"
+              >
+                {comm.author?.username}
+              </span>
+              {comm.text}
+            </p>
+          ))}
+        </div>
+
+        {/* Add Comment */}
+        <form onSubmit={(e) => handleAddComment(post._id, e)} className="border-t border-gray-100 dark:border-neutral-800 px-3 py-2.5 flex items-center gap-2">
+          <Smile className="w-5 h-5 text-gray-500 shrink-0" />
+          <input
+            type="text"
+            placeholder="Add a comment..."
+            value={commentInputs[post._id] || ''}
+            onChange={(e) => setCommentInputs({ ...commentInputs, [post._id]: e.target.value })}
+            className="flex-1 text-xs outline-none bg-transparent text-gray-900 dark:text-neutral-100 placeholder-gray-500"
+          />
+          <button
+            type="submit"
+            disabled={!commentInputs[post._id]?.trim()}
+            className={`text-xs font-bold transition-all ${
+              commentInputs[post._id]?.trim() ? 'text-[#0095f6] hover:text-blue-700 cursor-pointer' : 'text-blue-200 dark:text-blue-900/50'
+            }`}
+          >
+            Post
+          </button>
+        </form>
+      </article>
+    );
   };
 
   // Skeleton Loader for Feed
@@ -390,186 +579,31 @@ export default function Feed({ me, showToast }) {
 
         {/* Posts Feed */}
         <div className="space-y-6">
-          {posts.map((post) => {
-            const isLiked = isPostLikedByMe(post);
-            const myId = me?._id || me?.id;
-            const isMyPost = (post.author?._id || post.author) === myId;
-            const authorUser = post.author || {};
-            const commentsCount = post.comments?.length || 0;
+          {/* 1. Followers and Following Posts */}
+          {followingPosts.length > 0 ? (
+            followingPosts.map(renderPostCard)
+          ) : (
+            <div className="text-center py-8 border border-gray-100 dark:border-neutral-800/50 rounded-xl bg-white dark:bg-neutral-900/50 p-4 select-none">
+              <p className="text-xs font-semibold text-gray-500">No posts from people you follow yet.</p>
+              <p className="text-[10px] text-gray-400 mt-1">Follow accounts to see their updates here!</p>
+            </div>
+          )}
 
-            return (
-              <article key={post._id} className="border border-gray-200 dark:border-neutral-800 rounded-lg bg-white dark:bg-neutral-900 overflow-hidden">
-                {/* Header */}
-                <div className="flex items-center justify-between p-3 relative">
-                  <div className="flex items-center gap-2">
-                    <div 
-                      onClick={() => navigate(`/${authorUser.username}`)}
-                      className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-400 to-purple-600 p-[1.5px] cursor-pointer"
-                    >
-                      <div className="w-full h-full rounded-full bg-white dark:bg-neutral-950 p-[1px]">
-                        {authorUser.profilePicture ? (
-                          <img src={authorUser.profilePicture} alt="avatar" className="w-full h-full rounded-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs uppercase">
-                            {authorUser.username?.[0] || 'U'}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <span 
-                        onClick={() => navigate(`/${authorUser.username}`)}
-                        className="text-xs font-semibold hover:underline cursor-pointer text-gray-900 dark:text-neutral-100"
-                      >
-                        {authorUser.username}
-                      </span>
-                      <span className="text-[10px] text-gray-500">• {timeAgo(post.createdAt)}</span>
-                    </div>
-                  </div>
-                  <MoreHorizontal 
-                    className="w-5 h-5 text-gray-500 cursor-pointer" 
-                    onClick={() => setPostMenuOpen(postMenuOpen === post._id ? null : post._id)}
-                  />
+          {/* See More Divider */}
+          {otherPosts.length > 0 && (
+            <div className="py-4 flex flex-col items-center">
+              <div className="flex items-center w-full gap-4 px-2">
+                <div className="flex-1 h-[1px] bg-gray-200 dark:bg-neutral-800"></div>
+                <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest whitespace-nowrap">
+                  See More Posts
+                </span>
+                <div className="flex-1 h-[1px] bg-gray-200 dark:bg-neutral-800"></div>
+              </div>
+            </div>
+          )}
 
-                  {/* 3-dot Menu Dropdown */}
-                  {postMenuOpen === post._id && (
-                    <div className="absolute right-3 top-10 w-32 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded shadow-lg z-20 text-sm overflow-hidden animate-scale-in">
-                      {isMyPost ? (
-                        <>
-                          <button 
-                            className="w-full text-left px-4 py-2 text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold cursor-pointer"
-                            onClick={() => handleDeletePost(post._id)}
-                          >
-                            Delete
-                          </button>
-                          <button 
-                            className="w-full text-left px-4 py-2 text-gray-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-                            onClick={() => {
-                              setEditingPostId(post._id);
-                              setEditCaption(post.caption || '');
-                              setPostMenuOpen(null);
-                            }}
-                          >
-                            Edit
-                          </button>
-                        </>
-                      ) : (
-                        <button className="w-full text-left px-4 py-2 text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 font-semibold cursor-pointer">
-                          Report
-                        </button>
-                      )}
-                      <button 
-                        className="w-full text-left px-4 py-2 text-gray-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer border-t border-gray-200 dark:border-neutral-800"
-                        onClick={() => setPostMenuOpen(null)}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Photo */}
-                <div 
-                  className="w-full aspect-auto bg-neutral-100 dark:bg-neutral-800 relative select-none cursor-pointer overflow-hidden"
-                  onClick={(e) => handleImageDoubleTap(post._id, e)}
-                >
-                  {post.image ? (
-                    <img src={post.image} alt="post" className="w-full h-full object-cover max-h-[600px]" />
-                  ) : (
-                    <div className="w-full aspect-square flex items-center justify-center text-gray-400">No Image</div>
-                  )}
-                </div>
-
-                {/* Actions */}
-                <div className="p-3">
-                  <div className="flex justify-between items-center mb-2.5">
-                    <div className="flex gap-4 text-gray-800 dark:text-neutral-200">
-                      <button onClick={() => handleLikePost(post._id, isLiked)} className="cursor-pointer">
-                        <Heart className={`w-6 h-6 transition-colors ${isLiked ? 'fill-red-500 text-red-500 animate-like-pop scale-110' : 'hover:text-gray-500'}`} />
-                      </button>
-                      <MessageCircle onClick={() => setSelectedPostId(post._id)} className="w-6 h-6 cursor-pointer hover:text-gray-500" />
-                      <Send className="w-6 h-6 cursor-pointer hover:text-gray-500" />
-                    </div>
-                    <Bookmark 
-                      onClick={() => handleSavePost(post._id)}
-                      className={`w-6 h-6 cursor-pointer transition-colors ${savedPostIds.has(post._id) ? 'fill-gray-900 dark:fill-neutral-100 text-gray-900 dark:text-neutral-100' : 'text-gray-800 dark:text-neutral-200 hover:text-gray-500'}`} 
-                    />
-                  </div>
-
-                  <p className="text-xs font-bold text-gray-900 dark:text-neutral-100">{(post.likes?.length || 0).toLocaleString()} likes</p>
-                  
-                  {/* Caption */}
-                  {editingPostId === post._id ? (
-                    <div className="mt-2 flex gap-2">
-                      <input 
-                        type="text" 
-                        value={editCaption} 
-                        onChange={(e) => setEditCaption(e.target.value)} 
-                        className="flex-1 border border-gray-300 dark:border-neutral-700 rounded px-2 py-1 text-xs bg-transparent"
-                        autoFocus
-                      />
-                      <button onClick={() => handleEditPost(post._id)} className="text-xs font-bold text-[#0095f6]">Save</button>
-                      <button onClick={() => setEditingPostId(null)} className="text-xs text-gray-500">Cancel</button>
-                    </div>
-                  ) : (
-                    post.caption && (
-                      <p className="text-xs mt-1.5 leading-relaxed text-gray-900 dark:text-neutral-100 break-words">
-                        <span 
-                          onClick={() => navigate(`/${authorUser.username}`)}
-                          className="font-semibold mr-1.5 hover:underline cursor-pointer"
-                        >
-                          {authorUser.username}
-                        </span>
-                        {post.caption}
-                      </p>
-                    )
-                  )}
-
-                  {/* Comments Preview */}
-                  {commentsCount > 0 && (
-                    <button 
-                      onClick={() => setSelectedPostId(post._id)}
-                      className="text-[11px] text-gray-500 mt-1 hover:text-gray-700 dark:hover:text-gray-300 cursor-pointer block"
-                    >
-                      View all {commentsCount} comments
-                    </button>
-                  )}
-                  {post.comments?.slice(-2).map((comm, idx) => (
-                    <p key={comm._id || idx} className="text-xs mt-1 text-gray-900 dark:text-neutral-100">
-                      <span 
-                        onClick={() => navigate(`/${comm.author?.username}`)}
-                        className="font-semibold mr-1.5 hover:underline cursor-pointer"
-                      >
-                        {comm.author?.username}
-                      </span>
-                      {comm.text}
-                    </p>
-                  ))}
-                </div>
-
-                {/* Add Comment */}
-                <form onSubmit={(e) => handleAddComment(post._id, e)} className="border-t border-gray-100 dark:border-neutral-800 px-3 py-2.5 flex items-center gap-2">
-                  <Smile className="w-5 h-5 text-gray-500 shrink-0" />
-                  <input
-                    type="text"
-                    placeholder="Add a comment..."
-                    value={commentInputs[post._id] || ''}
-                    onChange={(e) => setCommentInputs({ ...commentInputs, [post._id]: e.target.value })}
-                    className="flex-1 text-xs outline-none bg-transparent text-gray-900 dark:text-neutral-100 placeholder-gray-500"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!commentInputs[post._id]?.trim()}
-                    className={`text-xs font-bold transition-all ${
-                      commentInputs[post._id]?.trim() ? 'text-[#0095f6] hover:text-blue-700 cursor-pointer' : 'text-blue-200 dark:text-blue-900/50'
-                    }`}
-                  >
-                    Post
-                  </button>
-                </form>
-              </article>
-            );
-          })}
+          {/* 2. All Other/Suggested Posts */}
+          {otherPosts.map(renderPostCard)}
         </div>
       </div>
 

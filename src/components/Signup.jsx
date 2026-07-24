@@ -115,7 +115,7 @@ export default function Signup({ onSwitchToLogin, showToast }) {
               id="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent"
+              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent text-gray-900"
               required
             />
             <label
@@ -137,7 +137,7 @@ export default function Signup({ onSwitchToLogin, showToast }) {
               id="phone"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent"
+              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent text-gray-900"
               required
             />
             <label
@@ -159,7 +159,7 @@ export default function Signup({ onSwitchToLogin, showToast }) {
               id="fullName"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent"
+              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent text-gray-900"
               required
             />
             <label
@@ -181,7 +181,7 @@ export default function Signup({ onSwitchToLogin, showToast }) {
               id="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent"
+              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent text-gray-900"
               required
             />
             <label
@@ -203,7 +203,7 @@ export default function Signup({ onSwitchToLogin, showToast }) {
               id="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent pr-10"
+              className="w-full px-2 pt-4 pb-1 text-xs outline-none bg-transparent pr-10 text-gray-900"
               required
             />
             <label
