@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { api } from '../utils/api';
 
 export default function Signup({ onSwitchToLogin, showToast }) {
   const [email, setEmail] = useState('');
@@ -38,38 +39,24 @@ export default function Signup({ onSwitchToLogin, showToast }) {
         password: password,
       };
 
-      const response = await fetch('https://instakilo-production.up.railway.app/api/v1/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-      });
+      const data = await api.register(requestBody);
 
-      const data = await response.json();
-
-      if (response.ok) {
-        showToast('Registration successful! Please log in.', 'success');
-        console.log('Signup success:', data);
-        setTimeout(() => {
-          onSwitchToLogin();
-        }, 1500);
-      } else {
-        // Extract validation errors if returned as an array or object
-        let errorMsg = 'Registration failed. Check inputs.';
-        if (data.errors && Array.isArray(data.errors)) {
-          errorMsg = data.errors.map(err => err.msg || err.message).join(', ');
-        } else if (Array.isArray(data)) {
-          errorMsg = data.map(err => err.msg || err.message).join(', ');
-        } else {
-          errorMsg = data.message || data.error || errorMsg;
-        }
-        showToast(errorMsg, 'error');
-        console.error('Registration validation failed:', data);
-      }
+      showToast('Registration successful! Please log in.', 'success');
+      console.log('Signup success:', data);
+      setTimeout(() => {
+        onSwitchToLogin();
+      }, 1500);
     } catch (err) {
       console.error(err);
-      showToast('Connection to Instakilo API failed. Please try again.', 'error');
+      let errorMsg = 'Registration failed. Check inputs.';
+      if (err.errors && Array.isArray(err.errors)) {
+        errorMsg = err.errors.map(e => e.msg || e.message).join(', ');
+      } else if (Array.isArray(err)) {
+        errorMsg = err.map(e => e.msg || e.message).join(', ');
+      } else {
+        errorMsg = err.message || err.error || errorMsg;
+      }
+      showToast(errorMsg, 'error');
     } finally {
       setIsLoading(false);
     }

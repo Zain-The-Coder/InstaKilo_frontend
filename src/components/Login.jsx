@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { api } from '../utils/api';
 
 export default function Login({ onSwitchToSignup, onLoginSuccess, showToast }) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -15,61 +18,45 @@ export default function Login({ onSwitchToSignup, onLoginSuccess, showToast }) {
     try {
       const isEmail = identifier.includes('@');
       
-      // We will send both email and username field matching the identifier, 
-      // or a general identifier depending on backend expectation.
       const payload = {
         email: isEmail ? identifier : undefined,
         username: !isEmail ? identifier : undefined,
         password: password
       };
 
-      // Clean undefined fields
       if (!payload.email) delete payload.email;
       if (!payload.username) delete payload.username;
 
-      // If the backend expects a generic 'email' or 'username' or 'identifier',
-      // we can also pass a fallback to ensure maximum compatibility.
       const requestBody = {
         ...payload,
-        identifier: identifier, // fallback
+        identifier: identifier,
       };
 
-      const response = await fetch('https://instakilo-production.up.railway.app/api/v1/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        showToast('Successfully logged in to Instakilo!', 'success');
-        console.log('Login success:', data);
-        // Save token to localStorage
-        if (data.token || (data.data && data.data.token)) {
-          localStorage.setItem('instakilo_token', data.token || data.data.token);
-        }
-        setTimeout(() => {
-          onLoginSuccess();
-        }, 1000);
+      const data = await api.login(requestBody);
+      
+      showToast('Successfully logged in to Instakilo!', 'success');
+      const token = data.accessToken || data.token || data.data?.accessToken || data.data?.token;
+      if (token) {
+        localStorage.setItem('instakilo_token', token);
       } else {
-        // Extract validation errors if returned as an array or object
-        let errorMsg = 'Invalid credentials or login failed';
-        if (data.errors && Array.isArray(data.errors)) {
-          errorMsg = data.errors.map(err => err.msg || err.message).join(', ');
-        } else if (Array.isArray(data)) {
-          errorMsg = data.map(err => err.msg || err.message).join(', ');
-        } else {
-          errorMsg = data.message || data.error || errorMsg;
-        }
-        showToast(errorMsg, 'error');
-        console.error('Login validation failed:', data);
+        console.warn('No token found in response:', data);
       }
+      
+      setTimeout(() => {
+        onLoginSuccess();
+      }, 500);
+      
     } catch (err) {
       console.error(err);
-      showToast('Connection to Instakilo API failed. Please try again.', 'error');
+      let errorMsg = 'Invalid credentials or login failed';
+      if (err.errors && Array.isArray(err.errors)) {
+        errorMsg = err.errors.map(e => e.msg || e.message).join(', ');
+      } else if (Array.isArray(err)) {
+        errorMsg = err.map(e => e.msg || e.message).join(', ');
+      } else {
+        errorMsg = err.message || err.error || errorMsg;
+      }
+      showToast(errorMsg, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -179,7 +166,7 @@ export default function Login({ onSwitchToSignup, onLoginSuccess, showToast }) {
         {/* Forgot Password */}
         <button
           type="button"
-          onClick={() => showToast('Password reset functionality is under development.', 'error')}
+          onClick={() => navigate('/forgot-password')}
           className="text-xs text-[#00376b] hover:text-blue-950 transition-colors mt-5 cursor-pointer"
         >
           Forgot password?
