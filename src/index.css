@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Apply Poppins as the default font globally */
 * {
   font-family: 'Poppins', sans-serif;

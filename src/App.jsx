@@ -24,6 +24,19 @@ function App() {
     setIsAuthenticated(!!token);
   }, []);
 
+  // Initialize theme on app load
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('instakilo_theme');
+    const root = document.documentElement;
+    if (savedTheme === 'dark') {
+      root.classList.add('dark');
+      root.style.colorScheme = 'dark';
+    } else if (savedTheme === 'light') {
+      root.classList.remove('dark');
+      root.style.colorScheme = 'light';
+    }
+  }, []);
+
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
   };

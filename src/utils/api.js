@@ -41,6 +41,17 @@ const request = async (endpoint, options = {}) => {
       return { success: true };
     }
 
+    // Handle expired/invalid token - clear and redirect to login
+    if (response.status === 401) {
+      localStorage.removeItem('instakilo_token');
+      // Only redirect if not already on login/signup page
+      if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/signup')) {
+        window.location.href = '/login';
+      }
+      const data = await response.json().catch(() => ({}));
+      throw { status: 401, ...data };
+    }
+
     const data = await response.json();
     if (!response.ok) {
       throw data;
@@ -115,6 +126,9 @@ export const api = {
   likePost: (id) => request(`/api/v1/posts/${id}/like`, { method: 'POST' }),
   unlikePost: (id) => request(`/api/v1/posts/${id}/unlike`, { method: 'POST' }),
   getPostLikes: (id) => request(`/api/v1/posts/${id}/likes`),
+  savePost: (id) => request(`/api/v1/posts/${id}/save`, { method: 'POST' }),
+  unsavePost: (id) => request(`/api/v1/posts/${id}/unsave`, { method: 'POST' }),
+  getSavedPosts: () => request('/api/v1/posts/saved'),
   getUserPosts: (usernameOrId) => request(`/api/v1/posts/user/${usernameOrId}`),
   addComment: (postId, body) => request(`/api/v1/posts/${postId}/comments`, { method: 'POST', body: JSON.stringify(body) }),
   getPostComments: (postId) => request(`/api/v1/posts/${postId}/comments`),

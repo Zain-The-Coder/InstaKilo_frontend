@@ -36,6 +36,7 @@ export default function Feed({ me, showToast }) {
   const [postMenuOpen, setPostMenuOpen] = useState(null);
   const [editingPostId, setEditingPostId] = useState(null);
   const [editCaption, setEditCaption] = useState('');
+  const [savedPostIds, setSavedPostIds] = useState(new Set());
 
   // Track double tap
   const lastTapRef = useRef({});
@@ -43,6 +44,7 @@ export default function Feed({ me, showToast }) {
   useEffect(() => {
     loadFeed();
     loadStories();
+    loadSavedPosts();
     if (me?.username) {
       loadSuggestions(me.username);
     }
@@ -86,6 +88,50 @@ export default function Feed({ me, showToast }) {
       console.error('Suggestions load failed:', err);
     } finally {
       setIsSuggestionsLoading(false);
+    }
+  };
+
+  const loadSavedPosts = async () => {
+    try {
+      const data = await api.getSavedPosts();
+      const saved = data.data || data.savedPosts || data || [];
+      const ids = new Set(saved.map(p => p._id || p));
+      setSavedPostIds(ids);
+    } catch (err) {
+      // Saved posts endpoint might not exist yet, silently fail
+    }
+  };
+
+  const handleSavePost = async (postId) => {
+    const isSaved = savedPostIds.has(postId);
+    // Optimistic update
+    setSavedPostIds(prev => {
+      const next = new Set(prev);
+      if (isSaved) {
+        next.delete(postId);
+      } else {
+        next.add(postId);
+      }
+      return next;
+    });
+    try {
+      if (isSaved) {
+        await api.unsavePost(postId);
+      } else {
+        await api.savePost(postId);
+      }
+    } catch (err) {
+      // Revert on error
+      setSavedPostIds(prev => {
+        const next = new Set(prev);
+        if (isSaved) {
+          next.add(postId);
+        } else {
+          next.delete(postId);
+        }
+        return next;
+      });
+      showToast(isSaved ? 'Failed to unsave' : 'Failed to save', 'error');
     }
   };
 
@@ -444,7 +490,10 @@ export default function Feed({ me, showToast }) {
                       <MessageCircle onClick={() => setSelectedPostId(post._id)} className="w-6 h-6 cursor-pointer hover:text-gray-500" />
                       <Send className="w-6 h-6 cursor-pointer hover:text-gray-500" />
                     </div>
-                    <Bookmark className="w-6 h-6 text-gray-800 dark:text-neutral-200 cursor-pointer hover:text-gray-500" />
+                    <Bookmark 
+                      onClick={() => handleSavePost(post._id)}
+                      className={`w-6 h-6 cursor-pointer transition-colors ${savedPostIds.has(post._id) ? 'fill-gray-900 dark:fill-neutral-100 text-gray-900 dark:text-neutral-100' : 'text-gray-800 dark:text-neutral-200 hover:text-gray-500'}`} 
+                    />
                   </div>
 
                   <p className="text-xs font-bold text-gray-900 dark:text-neutral-100">{(post.likes?.length || 0).toLocaleString()} likes</p>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Home as HomeIcon, Search, User, LogOut, Menu, Compass, SquarePlus, Heart, MessageSquare
+  Home as HomeIcon, Search, User, LogOut, Menu, Compass, SquarePlus, Heart, MessageSquare, Flame
 } from 'lucide-react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import { api } from '../utils/api';
@@ -73,8 +73,8 @@ export default function Home({ onLogout, setMe, me, showToast }) {
                 location.pathname === '/explore' ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'
               }`}
             >
-              <Compass className="w-5 h-5" />
-              <span>Explore</span>
+              <Flame className="w-5 h-5" />
+              <span>Trending</span>
             </Link>
 
             <Link
@@ -171,8 +171,11 @@ export default function Home({ onLogout, setMe, me, showToast }) {
         <Link to="/feed" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/feed' ? 'text-gray-900 dark:text-white' : ''}`}>
           <HomeIcon className="w-6 h-6" />
         </Link>
+        <button onClick={() => setSearchOpen(!searchOpen)} className={`cursor-pointer ${searchOpen ? 'text-gray-900 dark:text-white' : ''}`}>
+          <Search className="w-6 h-6" />
+        </button>
         <Link to="/explore" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/explore' ? 'text-gray-900 dark:text-white' : ''}`}>
-          <Compass className="w-6 h-6" />
+          <Flame className="w-6 h-6" />
         </Link>
         <button onClick={() => setCreatePostOpen(true)} className="cursor-pointer">
           <SquarePlus className="w-6 h-6" />

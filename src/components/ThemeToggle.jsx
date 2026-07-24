@@ -4,33 +4,56 @@ import { Sun, Moon } from 'lucide-react';
 export default function ThemeToggle() {
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
-      return document.documentElement.classList.contains('dark') || 
-             localStorage.getItem('theme') === 'dark';
+      const saved = localStorage.getItem('instakilo_theme');
+      if (saved === 'dark') return true;
+      if (saved === 'light') return false;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
     return false;
   });
 
+  // Apply theme on mount and whenever isDark changes
   useEffect(() => {
+    const root = document.documentElement;
     if (isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
+      root.classList.add('dark');
+      root.style.colorScheme = 'dark';
+      localStorage.setItem('instakilo_theme', 'dark');
     } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+      root.classList.remove('dark');
+      root.style.colorScheme = 'light';
+      localStorage.setItem('instakilo_theme', 'light');
     }
+    // Also update body bg for consistency
+    document.body.classList.toggle('dark', isDark);
   }, [isDark]);
 
-  // Sync state if another instance toggled theme
+  // Initialize theme on first mount
   useEffect(() => {
-    const handleStorageChange = () => {
-      const darkState = document.documentElement.classList.contains('dark');
-      setIsDark(darkState);
+    const saved = localStorage.getItem('instakilo_theme');
+    const root = document.documentElement;
+    if (saved === 'dark') {
+      root.classList.add('dark');
+      root.style.colorScheme = 'dark';
+    } else if (saved === 'light') {
+      root.classList.remove('dark');
+      root.style.colorScheme = 'light';
+    }
+  }, []);
+
+  // Sync between tabs/instances
+  useEffect(() => {
+    const handleStorage = (e) => {
+      if (e.key === 'instakilo_theme') {
+        setIsDark(e.newValue === 'dark');
+      }
     };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   const toggleTheme = (e) => {
+    e.preventDefault();
     e.stopPropagation();
     setIsDark(prev => !prev);
   };
@@ -38,7 +61,7 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 transition-colors cursor-pointer text-gray-700 dark:text-gray-200 flex items-center justify-center shrink-0"
+      className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 transition-all duration-200 cursor-pointer text-gray-700 dark:text-gray-200 flex items-center justify-center shrink-0 active:scale-90"
       aria-label="Toggle theme"
       type="button"
     >
