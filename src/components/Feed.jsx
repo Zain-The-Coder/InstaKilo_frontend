@@ -257,7 +257,7 @@ export default function Feed({ me, showToast }) {
   }
 
   return (
-    <div className="flex-1 flex flex-col lg:flex-row justify-center py-6 px-4 gap-8 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+    <div className="flex-1 flex flex-col lg:flex-row justify-center py-2 md:py-4 px-2 md:px-4 gap-8 overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
       
       {/* Hidden file input for story upload */}
       <input 
@@ -274,7 +274,18 @@ export default function Feed({ me, showToast }) {
         <div className="flex gap-4 p-4 border border-gray-200 dark:border-neutral-800 rounded-lg overflow-x-auto bg-white dark:bg-neutral-900 shrink-0 scrollbar-none select-none">
           {/* Your Story */}
           <div 
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              const myId = me?._id || me?.id;
+              const myGroupIdx = storyGroups.findIndex(g => {
+                const authorId = g.user?._id || g.user?.id || g.user;
+                return authorId === myId;
+              });
+              if (myGroupIdx !== -1) {
+                openStoryViewer(myGroupIdx);
+              } else {
+                fileInputRef.current?.click();
+              }
+            }}
             className="flex flex-col items-center gap-1 shrink-0 cursor-pointer relative"
           >
             <div className={`w-14 h-14 rounded-full p-[2px] ${isStoryUploading ? 'bg-gray-200 animate-pulse' : 'bg-gray-200 dark:bg-neutral-800'}`}>
@@ -289,7 +300,14 @@ export default function Feed({ me, showToast }) {
               </div>
             </div>
             {!isStoryUploading && (
-              <div className="absolute bottom-4 right-0 w-4 h-4 bg-[#0095f6] rounded-full border-2 border-white dark:border-neutral-900 flex items-center justify-center text-white font-bold text-xs">
+              <div 
+                onClick={(e) => {
+                  e.stopPropagation();
+                  fileInputRef.current?.click();
+                }}
+                className="absolute bottom-4 right-0 w-4.5 h-4.5 bg-[#0095f6] rounded-full border-2 border-white dark:border-neutral-900 flex items-center justify-center text-white font-bold text-xs hover:scale-110 transition-transform"
+                title="Upload story"
+              >
                 +
               </div>
             )}
@@ -589,22 +607,21 @@ export default function Feed({ me, showToast }) {
       </div>
 
       {/* Modals */}
-      {selectedPostId && (
-        <PostDetailModal 
-          postId={selectedPostId} 
-          onClose={() => setSelectedPostId(null)} 
-          me={me} 
-          showToast={showToast} 
-        />
-      )}
+      <PostDetailModal 
+        isOpen={!!selectedPostId}
+        postId={selectedPostId} 
+        onClose={() => setSelectedPostId(null)} 
+        me={me} 
+        showToast={showToast} 
+      />
 
-      {storyViewerOpen && (
-        <StoryViewer 
-          stories={storyGroups} 
-          initialIndex={storyInitialIndex} 
-          onClose={() => setStoryViewerOpen(false)} 
-        />
-      )}
+      <StoryViewer 
+        isOpen={storyViewerOpen}
+        stories={storyGroups} 
+        initialUserIndex={storyInitialIndex} 
+        me={me}
+        onClose={() => setStoryViewerOpen(false)} 
+      />
     </div>
   );
 }

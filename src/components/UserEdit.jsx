@@ -43,7 +43,7 @@ export default function UserEdit({ user = {}, onSaveSuccess, showToast }) {
   };
 
   return (
-    <div className="w-full max-w-[450px] mx-auto bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-6 shadow-md select-none animate-fade-in-up mt-8">
+    <div className="w-full max-w-[450px] mx-auto bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-6 shadow-md select-none animate-fade-in-up mt-2 md:mt-4">
       {/* Back button */}
       <button 
         onClick={() => navigate('/me')}

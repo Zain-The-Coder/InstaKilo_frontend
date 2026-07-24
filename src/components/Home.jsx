@@ -144,7 +144,7 @@ export default function Home({ onLogout, setMe, me, showToast }) {
       )}
 
       {/* Nested Route render */}
-      <main className="flex-1 flex flex-col justify-center overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
+      <main className="flex-1 flex flex-col justify-start overflow-y-auto bg-neutral-50 dark:bg-neutral-950">
         <Outlet />
       </main>
 

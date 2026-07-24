@@ -55,7 +55,7 @@ function App() {
             isAuthenticated ? (
               <Navigate to="/feed" replace />
             ) : (
-              <div className="min-h-screen flex flex-col justify-between py-10 px-4">
+              <div className="min-h-screen flex flex-col justify-between py-4 md:py-8 px-4">
                 <main className="flex-1 flex items-center justify-center">
                   <div className="flex items-center justify-center gap-8 max-w-[800px] w-full">
                     <div className="hidden md:block shrink-0 animate-fade-in">
@@ -84,7 +84,7 @@ function App() {
             isAuthenticated ? (
               <Navigate to="/feed" replace />
             ) : (
-              <div className="min-h-screen flex flex-col justify-between py-10 px-4">
+              <div className="min-h-screen flex flex-col justify-between py-4 md:py-8 px-4">
                 <main className="flex-1 flex items-center justify-center">
                   <div className="flex items-center justify-center gap-8 max-w-[800px] w-full">
                     <div className="hidden md:block shrink-0 animate-fade-in">
@@ -110,7 +110,7 @@ function App() {
           path="/forgot-password" 
           element={
             isAuthenticated ? <Navigate to="/feed" replace /> : (
-              <div className="min-h-screen flex flex-col justify-between py-10 px-4">
+              <div className="min-h-screen flex flex-col justify-between py-4 md:py-8 px-4">
                 <main className="flex-1 flex items-center justify-center">
                   <ForgotPassword showToast={showToast} onBackToLogin={() => navigate('/login')} />
                 </main>
