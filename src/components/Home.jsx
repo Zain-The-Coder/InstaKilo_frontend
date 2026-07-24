@@ -14,6 +14,8 @@ export default function Home({ onLogout, setMe, me, showToast }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [createPostOpen, setCreatePostOpen] = useState(false);
 
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
+
   // Load current user profile details
   const loadCurrentUser = async () => {
     try {
@@ -25,9 +27,30 @@ export default function Home({ onLogout, setMe, me, showToast }) {
     }
   };
 
+  const checkNotifications = async () => {
+    try {
+      const res = await api.getNotifications();
+      const list = res.data || res.notifications || res || [];
+      const hasUnread = list.some(n => !n.isRead);
+      setHasUnreadNotifications(hasUnread);
+    } catch (e) {
+      // Silently fail
+    }
+  };
+
   useEffect(() => {
     loadCurrentUser();
+    checkNotifications();
+    const interval = setInterval(checkNotifications, 15000); // Poll every 15s
+    return () => clearInterval(interval);
   }, []);
+
+  // Clear unread dot immediately if user navigates to notifications
+  useEffect(() => {
+    if (location.pathname === '/notifications') {
+      setHasUnreadNotifications(false);
+    }
+  }, [location.pathname]);
 
   const handleUserSelect = (username) => {
     navigate(`/${username}`);
@@ -95,7 +118,12 @@ export default function Home({ onLogout, setMe, me, showToast }) {
                 location.pathname === '/notifications' ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'
               }`}
             >
-              <Heart className="w-5 h-5" />
+              <div className="relative">
+                <Heart className="w-5 h-5" />
+                {hasUnreadNotifications && (
+                  <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full border border-white dark:border-neutral-950 animate-pulse"></span>
+                )}
+              </div>
               <span>Notifications</span>
             </Link>
 
@@ -180,8 +208,11 @@ export default function Home({ onLogout, setMe, me, showToast }) {
         <button onClick={() => setCreatePostOpen(true)} className="cursor-pointer">
           <SquarePlus className="w-6 h-6" />
         </button>
-        <Link to="/notifications" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/notifications' ? 'text-gray-900 dark:text-white' : ''}`}>
+        <Link to="/notifications" onClick={() => setSearchOpen(false)} className={`cursor-pointer relative ${location.pathname === '/notifications' ? 'text-gray-900 dark:text-white' : ''}`}>
           <Heart className="w-6 h-6" />
+          {hasUnreadNotifications && (
+            <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-red-500 rounded-full border border-white dark:border-neutral-950 animate-pulse"></span>
+          )}
         </Link>
         <Link to="/me" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/me' ? 'text-gray-900 dark:text-white' : ''}`}>
           <User className="w-6 h-6" />

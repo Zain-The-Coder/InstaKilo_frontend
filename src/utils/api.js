@@ -142,4 +142,8 @@ export const api = {
   createStory: (formData) => requestFormData('/api/v1/stories', formData),
   viewStory: (id) => request(`/api/v1/stories/${id}/view`, { method: 'POST' }),
   deleteStory: (id) => request(`/api/v1/stories/${id}`, { method: 'DELETE' }),
+
+  // ─── Notifications ──────────────────────────────────
+  getNotifications: () => request('/api/v1/notifications'),
+  markNotificationsAsRead: () => request('/api/v1/notifications/read', { method: 'PATCH' }),
 };

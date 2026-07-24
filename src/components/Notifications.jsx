@@ -29,52 +29,48 @@ export default function Notifications({ me, showToast }) {
   const fetchNotificationsData = async () => {
     setIsLoading(true);
     try {
-      // Fetch posts feed & stories feed to synthesize real notification events
-      const [feedRes, storiesRes, blockedRes] = await Promise.allSettled([
-        api.getFeed(),
-        api.getStoryFeed(),
+      const [notifRes, blockedRes] = await Promise.allSettled([
+        api.getNotifications(),
         api.getBlockedUsers(),
       ]);
 
       const items = [];
 
-      // 1. Post Notifications from users you follow
-      if (feedRes.status === 'fulfilled') {
-        const postsData = feedRes.value.data || feedRes.value.posts || feedRes.value || [];
-        postsData.slice(0, 8).forEach((post) => {
-          if (post.author) {
+      // 1. Process real notifications from backend
+      if (notifRes.status === 'fulfilled') {
+        const notifData = notifRes.value.data || notifRes.value.notifications || notifRes.value || [];
+        notifData.forEach((n) => {
+          if (n.sender) {
+            let contentText = 'interacted with your profile.';
+            let linkPath = `/${n.sender.username}`;
+
+            if (n.type === 'like') {
+              contentText = 'liked your post.';
+            } else if (n.type === 'comment') {
+              contentText = 'commented on your post.';
+            } else if (n.type === 'follow') {
+              contentText = 'started following you.';
+            } else if (n.type === 'post') {
+              contentText = 'shared a new post.';
+            } else if (n.type === 'story') {
+              contentText = 'added a new story.';
+            }
+
             items.push({
-              id: `post-${post._id}`,
-              type: 'post',
-              user: post.author,
-              content: 'shared a new post.',
-              media: post.image,
-              createdAt: post.createdAt,
-              link: `/${post.author.username}`,
+              id: n._id,
+              type: n.type,
+              user: n.sender,
+              content: contentText,
+              media: n.post?.image || null,
+              createdAt: n.createdAt,
+              link: linkPath,
+              isRead: n.isRead,
             });
           }
         });
       }
 
-      // 2. Story Notifications
-      if (storiesRes.status === 'fulfilled') {
-        const storyGroups = storiesRes.value.data || storiesRes.value.stories || storiesRes.value || [];
-        storyGroups.forEach((group) => {
-          if (group.user && group.stories?.length > 0) {
-            items.push({
-              id: `story-${group.user._id}`,
-              type: 'story',
-              user: group.user,
-              content: 'added a new story.',
-              media: group.stories[0]?.media,
-              createdAt: group.stories[0]?.createdAt || new Date().toISOString(),
-              link: `/${group.user.username}`,
-            });
-          }
-        });
-      }
-
-      // 3. Blocked users
+      // 2. Blocked users
       if (blockedRes.status === 'fulfilled') {
         const blockedData = blockedRes.value.data || blockedRes.value || [];
         setBlockedUsers(blockedData);
@@ -83,6 +79,13 @@ export default function Notifications({ me, showToast }) {
       // Sort items by createdAt descending
       items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setNotifications(items);
+
+      // Mark all as read when loaded on screen
+      try {
+        await api.markNotificationsAsRead();
+      } catch (err) {
+        console.error('Failed to mark notifications as read:', err);
+      }
     } catch (err) {
       console.error(err);
       showToast('Failed to load notifications', 'error');
