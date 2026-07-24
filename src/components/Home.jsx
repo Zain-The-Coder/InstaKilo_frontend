@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Home as HomeIcon, Search, User, LogOut, Menu, Compass, SquarePlus, Heart
+  Home as HomeIcon, Search, User, LogOut, Menu, Compass, SquarePlus, Heart, MessageSquare
 } from 'lucide-react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import { api } from '../utils/api';
@@ -39,12 +39,12 @@ export default function Home({ onLogout, setMe, me, showToast }) {
       
       {/* Sidebar Navigation */}
       <aside className="hidden md:flex flex-col w-[240px] border-r border-gray-200 dark:border-neutral-800 h-screen sticky top-0 p-6 justify-between select-none shrink-0 bg-white dark:bg-neutral-950">
-        <div className="space-y-8">
+        <div className="space-y-6">
           <Link to="/feed" className="font-cursive text-3xl font-bold tracking-wide text-gray-800 dark:text-neutral-50 block cursor-pointer">
             Instakilo
           </Link>
 
-          <nav className="space-y-3">
+          <nav className="space-y-2">
             <Link
               to="/feed"
               onClick={() => setSearchOpen(false)}
@@ -77,12 +77,27 @@ export default function Home({ onLogout, setMe, me, showToast }) {
               <span>Explore</span>
             </Link>
 
-            <button
-              className={`w-full flex items-center gap-4 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-neutral-900 text-gray-700 dark:text-gray-300`}
+            <Link
+              to="/messages"
+              onClick={() => setSearchOpen(false)}
+              className={`w-full flex items-center gap-4 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-neutral-900 ${
+                location.pathname === '/messages' ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'
+              }`}
+            >
+              <MessageSquare className="w-5 h-5" />
+              <span>Messages</span>
+            </Link>
+
+            <Link
+              to="/notifications"
+              onClick={() => setSearchOpen(false)}
+              className={`w-full flex items-center gap-4 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 cursor-pointer hover:bg-gray-50 dark:hover:bg-neutral-900 ${
+                location.pathname === '/notifications' ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'
+              }`}
             >
               <Heart className="w-5 h-5" />
               <span>Notifications</span>
-            </button>
+            </Link>
 
             <button
               onClick={() => setCreatePostOpen(true)}
@@ -104,9 +119,9 @@ export default function Home({ onLogout, setMe, me, showToast }) {
             </Link>
 
             {/* Theme Switcher inside sidebar */}
-            <div className="flex items-center gap-4 px-3 py-2">
+            <div className="flex items-center gap-4 px-3 py-2 pt-4">
               <ThemeToggle />
-              <span className="text-xs text-gray-500 dark:text-neutral-400">Toggle Theme</span>
+              <span className="text-xs text-gray-500 dark:text-neutral-400 font-medium">Toggle Theme</span>
             </div>
           </nav>
         </div>
@@ -126,7 +141,10 @@ export default function Home({ onLogout, setMe, me, showToast }) {
       {/* Mobile Top Header */}
       <header className="md:hidden flex justify-between items-center px-4 py-3 border-b border-gray-200 dark:border-neutral-800 sticky top-0 bg-white dark:bg-neutral-950 z-40">
         <Link to="/feed" className="font-cursive text-2xl font-bold tracking-wide dark:text-white cursor-pointer">Instakilo</Link>
-        <div className="flex gap-4 items-center">
+        <div className="flex gap-3 items-center">
+          <Link to="/messages" className="text-gray-700 dark:text-gray-300">
+            <MessageSquare className="w-5.5 h-5.5" />
+          </Link>
           <ThemeToggle />
           <button onClick={onLogout} className="text-red-500 hover:text-red-600">
             <LogOut className="w-5.5 h-5.5" />
@@ -153,14 +171,14 @@ export default function Home({ onLogout, setMe, me, showToast }) {
         <Link to="/feed" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/feed' ? 'text-gray-900 dark:text-white' : ''}`}>
           <HomeIcon className="w-6 h-6" />
         </Link>
-        <button onClick={() => setSearchOpen(!searchOpen)} className={`cursor-pointer ${searchOpen ? 'text-gray-900 dark:text-white' : ''}`}>
-          <Search className="w-6 h-6" />
-        </button>
+        <Link to="/explore" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/explore' ? 'text-gray-900 dark:text-white' : ''}`}>
+          <Compass className="w-6 h-6" />
+        </Link>
         <button onClick={() => setCreatePostOpen(true)} className="cursor-pointer">
           <SquarePlus className="w-6 h-6" />
         </button>
-        <Link to="/explore" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/explore' ? 'text-gray-900 dark:text-white' : ''}`}>
-          <Compass className="w-6 h-6" />
+        <Link to="/notifications" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/notifications' ? 'text-gray-900 dark:text-white' : ''}`}>
+          <Heart className="w-6 h-6" />
         </Link>
         <Link to="/me" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/me' ? 'text-gray-900 dark:text-white' : ''}`}>
           <User className="w-6 h-6" />

@@ -92,9 +92,12 @@ export const api = {
   getProfile: (username) => request(`/api/v1/users/${username}`),
   searchUsers: (query) => request(`/api/v1/users/search?q=${encodeURIComponent(query)}`),
 
-  // ─── Follow System ──────────────────────────────────
+  // ─── Follow & Block System ────────────────────────────
   follow: (username) => request(`/api/v1/users/${username}/follow`, { method: 'POST' }),
   unfollow: (username) => request(`/api/v1/users/${username}/unfollow`, { method: 'POST' }),
+  blockUser: (username) => request(`/api/v1/users/${username}/block`, { method: 'POST' }),
+  unblockUser: (username) => request(`/api/v1/users/${username}/unblock`, { method: 'POST' }),
+  getBlockedUsers: () => request('/api/v1/users/me/blocked'),
   getFollowers: (username) => request(`/api/v1/users/${username}/followers`),
   getFollowing: (username) => request(`/api/v1/users/${username}/following`),
 

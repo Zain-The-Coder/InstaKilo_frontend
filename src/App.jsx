@@ -10,6 +10,8 @@ import UserEdit from './components/UserEdit';
 import Toast from './components/Toast';
 import Explore from './components/Explore';
 import ForgotPassword from './components/ForgotPassword';
+import Notifications from './components/Notifications';
+import Messages from './components/Messages';
 
 function App() {
   const navigate = useNavigate();
@@ -134,6 +136,8 @@ function App() {
           <Route index element={<Navigate to="/feed" replace />} />
           <Route path="feed" element={<Feed me={me} showToast={showToast} />} />
           <Route path="explore" element={<Explore me={me} showToast={showToast} />} />
+          <Route path="notifications" element={<Notifications me={me} showToast={showToast} />} />
+          <Route path="messages" element={<Messages me={me} showToast={showToast} />} />
           <Route path="me" element={<UserProfile loggedInUser={me} showToast={showToast} />} />
           <Route path="accounts/edit" element={<UserEdit user={me} onSaveSuccess={setMe} showToast={showToast} />} />
           <Route path=":username" element={<UserProfile loggedInUser={me} showToast={showToast} />} />
