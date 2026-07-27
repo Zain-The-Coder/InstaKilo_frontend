@@ -34,7 +34,7 @@ export function SocketProvider({ children, userId }) {
 
     const newSocket = io(BASE_URL, {
       query: { userId },
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
