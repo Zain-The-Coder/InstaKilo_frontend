@@ -54,6 +54,9 @@ export default function Notifications({ me, showToast }) {
               contentText = 'shared a new post.';
             } else if (n.type === 'story') {
               contentText = 'added a new story.';
+            } else if (n.type === 'message') {
+              contentText = 'sent you a message.';
+              linkPath = '/messages';
             }
 
             items.push({

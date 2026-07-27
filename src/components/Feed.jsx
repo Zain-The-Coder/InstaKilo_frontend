@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Heart, MessageCircle, Send, Smile, Loader2, MoreHorizontal, Bookmark } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../utils/api';
+import { useSocket } from '../utils/SocketContext';
 import StoryViewer from './StoryViewer';
 import PostDetailModal from './PostDetailModal';
 
@@ -21,6 +22,9 @@ const timeAgo = (dateStr) => {
 export default function Feed({ me, showToast }) {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const { onlineUsers } = useSocket();
+
+  const isUserOnline = (userId) => onlineUsers.includes(userId?.toString());
 
   const [followingPosts, setFollowingPosts] = useState([]);
   const [otherPosts, setOtherPosts] = useState([]);
@@ -294,17 +298,22 @@ export default function Feed({ me, showToast }) {
           <div className="flex items-center gap-2">
             <div 
               onClick={() => navigate(`/${authorUser.username}`)}
-              className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-400 to-purple-600 p-[1.5px] cursor-pointer"
+              className="relative cursor-pointer"
             >
-              <div className="w-full h-full rounded-full bg-white dark:bg-neutral-950 p-[1px]">
-                {authorUser.profilePicture ? (
-                  <img src={authorUser.profilePicture} alt="avatar" className="w-full h-full rounded-full object-cover" />
-                ) : (
-                  <div className="w-full h-full rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs uppercase">
-                    {authorUser.username?.[0] || 'U'}
-                  </div>
-                )}
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-400 to-purple-600 p-[1.5px]">
+                <div className="w-full h-full rounded-full bg-white dark:bg-neutral-950 p-[1px]">
+                  {authorUser.profilePicture ? (
+                    <img src={authorUser.profilePicture} alt="avatar" className="w-full h-full rounded-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs uppercase">
+                      {authorUser.username?.[0] || 'U'}
+                    </div>
+                  )}
+                </div>
               </div>
+              {isUserOnline(authorUser._id) && (
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border border-white dark:border-neutral-950" title="Active now"></span>
+              )}
             </div>
             <div className="flex items-center gap-1">
               <span 
@@ -560,16 +569,21 @@ export default function Feed({ me, showToast }) {
                 onClick={() => openStoryViewer(idx)}
                 className="flex flex-col items-center gap-1 shrink-0 cursor-pointer"
               >
-                <div className="w-14 h-14 rounded-full p-[2px] bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600">
-                  <div className="w-full h-full rounded-full bg-white dark:bg-neutral-950 p-[2px]">
-                    {user.profilePicture ? (
-                      <img src={user.profilePicture} alt={user.username} className="w-full h-full rounded-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs uppercase">
-                        {user.username?.[0] || 'U'}
-                      </div>
-                    )}
+                <div className="relative">
+                  <div className="w-14 h-14 rounded-full p-[2px] bg-gradient-to-tr from-yellow-400 via-pink-500 to-purple-600">
+                    <div className="w-full h-full rounded-full bg-white dark:bg-neutral-950 p-[2px]">
+                      {user.profilePicture ? (
+                        <img src={user.profilePicture} alt={user.username} className="w-full h-full rounded-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs uppercase">
+                          {user.username?.[0] || 'U'}
+                        </div>
+                      )}
+                    </div>
                   </div>
+                  {isUserOnline(user._id) && (
+                    <span className="absolute bottom-0 right-0.5 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-neutral-950" title="Active now"></span>
+                  )}
                 </div>
                 <span className="text-[10px] text-gray-500 dark:text-neutral-400 truncate w-14 text-center">{user.username}</span>
               </div>
@@ -654,11 +668,16 @@ export default function Feed({ me, showToast }) {
           ) : (
             suggestions.map((suggest) => (
               <div key={suggest._id || suggest.username} className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-neutral-800 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-400 overflow-hidden cursor-pointer" onClick={() => navigate(`/${suggest.username}`)}>
-                  {suggest.profilePicture ? (
-                    <img src={suggest.profilePicture} alt="avatar" className="w-full h-full object-cover" />
-                  ) : (
-                    suggest.fullName ? suggest.fullName[0].toUpperCase() : (suggest.username?.[0].toUpperCase() || 'U')
+                <div className="relative cursor-pointer" onClick={() => navigate(`/${suggest.username}`)}>
+                  <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-neutral-800 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-400 overflow-hidden">
+                    {suggest.profilePicture ? (
+                      <img src={suggest.profilePicture} alt="avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      suggest.fullName ? suggest.fullName[0].toUpperCase() : (suggest.username?.[0].toUpperCase() || 'U')
+                    )}
+                  </div>
+                  {isUserOnline(suggest._id) && (
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border border-white dark:border-neutral-950" title="Active now"></span>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
