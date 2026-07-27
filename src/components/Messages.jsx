@@ -4,7 +4,7 @@ import { api } from '../utils/api';
 import { useSocket } from '../utils/SocketContext';
 
 export default function Messages({ me, showToast }) {
-  const { socket, onlineUsers } = useSocket();
+  const { socket, onlineUsers, isConnected } = useSocket();
 
   const [contacts, setContacts] = useState([]);
   const [isLoadingContacts, setIsLoadingContacts] = useState(true);
@@ -23,20 +23,22 @@ export default function Messages({ me, showToast }) {
     if (!socket) return;
 
     const handleNewMessage = (message) => {
-      const contactId = message.sender;
+      const contactId = (message.sender?._id || message.sender)?.toString();
       setChats((prev) => {
         const currentList = prev[contactId] || [];
-        if (currentList.some((m) => m._id === message._id)) return prev;
-        return { ...prev, [contactId]: [...currentList, message] };
+        const filtered = currentList.filter(m => !m._id.startsWith('temp-') || m.text !== message.text);
+        if (filtered.some((m) => m._id === message._id)) return prev;
+        return { ...prev, [contactId]: [...filtered, message] };
       });
     };
 
     const handleMessageSent = (message) => {
-      const contactId = message.receiver;
+      const contactId = (message.receiver?._id || message.receiver)?.toString();
       setChats((prev) => {
         const currentList = prev[contactId] || [];
-        if (currentList.some((m) => m._id === message._id)) return prev;
-        return { ...prev, [contactId]: [...currentList, message] };
+        const filtered = currentList.filter(m => !m._id.startsWith('temp-') || m.text !== message.text);
+        if (filtered.some((m) => m._id === message._id)) return prev;
+        return { ...prev, [contactId]: [...filtered, message] };
       });
     };
 
@@ -131,20 +133,53 @@ export default function Messages({ me, showToast }) {
     setShowChat(false);
   };
 
-  const handleSendMessage = (e) => {
+  const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!inputMessage.trim() || !activeContact || !socket) return;
+    const text = inputMessage.trim();
+    if (!text || !activeContact) return;
 
-    const myId = me._id || me.id;
-    const targetId = activeContact._id || activeContact.id;
+    const myId = (me?._id || me?.id)?.toString();
+    const targetId = (activeContact._id || activeContact.id)?.toString();
 
-    socket.emit('sendMessage', {
-      senderId: myId,
-      receiverId: targetId,
-      text: inputMessage.trim(),
+    const tempMessage = {
+      _id: 'temp-' + Date.now(),
+      sender: myId,
+      receiver: targetId,
+      text: text,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Optimistically add to UI
+    setChats((prev) => {
+      const currentList = prev[targetId] || [];
+      return { ...prev, [targetId]: [...currentList, tempMessage] };
     });
 
     setInputMessage('');
+
+    if (socket && isConnected) {
+      socket.emit('sendMessage', {
+        senderId: myId,
+        receiverId: targetId,
+        text: text,
+      });
+    } else {
+      // Fallback to HTTP POST
+      try {
+        const res = await api.sendMessage(targetId, { text });
+        const realMsg = res.data || res.message || res;
+        if (realMsg?._id) {
+          setChats((prev) => {
+            const currentList = prev[targetId] || [];
+            const filtered = currentList.filter(m => m._id !== tempMessage._id);
+            return { ...prev, [targetId]: [...filtered, realMsg] };
+          });
+        }
+      } catch (err) {
+        console.error('Failed to send message via HTTP:', err);
+        showToast('Failed to send message', 'error');
+      }
+    }
   };
 
   const isOnline = (contact) => {
@@ -226,7 +261,7 @@ export default function Messages({ me, showToast }) {
             </div>
           ) : (
             currentMessages.map((msg) => {
-              const isMe = (msg.sender === (me._id || me.id));
+              const isMe = String(msg.sender?._id || msg.sender) === String(me?._id || me?.id);
               return (
                 <div key={msg._id || msg.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
                   <div className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
