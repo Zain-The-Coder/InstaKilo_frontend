@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom';
 import { api } from '../utils/api';
+import { useSocket } from '../utils/SocketContext';
 import ThemeToggle from './ThemeToggle';
 import UserSearch from './UserSearch';
 import CreatePost from './CreatePost';
@@ -13,8 +14,9 @@ export default function Home({ onLogout, setMe, me, showToast }) {
   const location = useLocation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [createPostOpen, setCreatePostOpen] = useState(false);
-
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
+  const { onlineUsers } = useSocket();
+  const isMeOnline = onlineUsers.includes(me?._id || me?.id);
 
   // Load current user profile details
   const loadCurrentUser = async () => {
@@ -142,7 +144,12 @@ export default function Home({ onLogout, setMe, me, showToast }) {
                 location.pathname === '/me' ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-300'
               }`}
             >
-              <User className="w-5 h-5" />
+              <div className="relative">
+                <User className="w-5 h-5" />
+                {isMeOnline && (
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full border border-white dark:border-neutral-950"></span>
+                )}
+              </div>
               <span>Profile</span>
             </Link>
 
@@ -214,8 +221,11 @@ export default function Home({ onLogout, setMe, me, showToast }) {
             <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-red-500 rounded-full border border-white dark:border-neutral-950 animate-pulse"></span>
           )}
         </Link>
-        <Link to="/me" onClick={() => setSearchOpen(false)} className={`cursor-pointer ${location.pathname === '/me' ? 'text-gray-900 dark:text-white' : ''}`}>
+        <Link to="/me" onClick={() => setSearchOpen(false)} className={`cursor-pointer relative ${location.pathname === '/me' ? 'text-gray-900 dark:text-white' : ''}`}>
           <User className="w-6 h-6" />
+          {isMeOnline && (
+            <span className="absolute top-0 right-0 w-2 h-2 bg-green-500 rounded-full border border-white dark:border-neutral-950"></span>
+          )}
         </Link>
       </nav>
 

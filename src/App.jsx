@@ -12,6 +12,7 @@ import Explore from './components/Explore';
 import ForgotPassword from './components/ForgotPassword';
 import Notifications from './components/Notifications';
 import Messages from './components/Messages';
+import { SocketProvider } from './utils/SocketContext';
 
 function App() {
   const navigate = useNavigate();
@@ -140,7 +141,9 @@ function App() {
           path="/"
           element={
             isAuthenticated ? (
-              <Home onLogout={handleLogout} setMe={setMe} me={me} showToast={showToast} />
+              <SocketProvider userId={me?._id || me?.id}>
+                <Home onLogout={handleLogout} setMe={setMe} me={me} showToast={showToast} />
+              </SocketProvider>
             ) : (
               <Navigate to="/login" replace />
             )
