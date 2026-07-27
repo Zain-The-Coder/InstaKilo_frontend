@@ -146,4 +146,8 @@ export const api = {
   // ─── Notifications ──────────────────────────────────
   getNotifications: () => request('/api/v1/notifications'),
   markNotificationsAsRead: () => request('/api/v1/notifications/read', { method: 'PATCH' }),
+
+  // ─── Messages ───────────────────────────────────────
+  getMessages: (otherUserId) => request(`/api/v1/messages/${otherUserId}`),
+  sendMessage: (otherUserId, body) => request(`/api/v1/messages/${otherUserId}`, { method: 'POST', body: JSON.stringify(body) }),
 };

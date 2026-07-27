@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Send, Image, Search, Loader2, Phone, Video, Info, Smile, CheckCheck, ArrowLeft } from 'lucide-react';
+import io from 'socket.io-client';
 import { api } from '../utils/api';
+
+const SOCKET_URL = 'https://instakilo-production.up.railway.app';
 
 export default function Messages({ me, showToast }) {
   const [contacts, setContacts] = useState([]);
@@ -9,20 +12,86 @@ export default function Messages({ me, showToast }) {
   const [activeContact, setActiveContact] = useState(null);
   const [showChat, setShowChat] = useState(false); // Controls mobile view
 
-  // Local Chat Messages indexed by contact username
+  // Real-time states
+  const [socket, setSocket] = useState(null);
+  const [onlineUsers, setOnlineUsers] = useState([]);
   const [chats, setChats] = useState({});
   const [inputMessage, setInputMessage] = useState('');
 
+  const messagesEndRef = useRef(null);
+
+  // Initialize socket connection
+  useEffect(() => {
+    if (me?._id) {
+      const newSocket = io(SOCKET_URL, {
+        query: {
+          userId: me._id,
+        },
+        transports: ['websocket', 'polling'],
+      });
+
+      setSocket(newSocket);
+
+      newSocket.on('connect', () => {
+        console.log('🔌 Connected to chat socket');
+      });
+
+      newSocket.on('getOnlineUsers', (users) => {
+        setOnlineUsers(users);
+      });
+
+      newSocket.on('newMessage', (message) => {
+        setChats((prev) => {
+          const contactId = message.sender;
+          const currentList = prev[contactId] || [];
+          if (currentList.some((m) => m._id === message._id)) return prev;
+          return {
+            ...prev,
+            [contactId]: [...currentList, message],
+          };
+        });
+      });
+
+      newSocket.on('messageSent', (message) => {
+        setChats((prev) => {
+          const contactId = message.receiver;
+          const currentList = prev[contactId] || [];
+          if (currentList.some((m) => m._id === message._id)) return prev;
+          return {
+            ...prev,
+            [contactId]: [...currentList, message],
+          };
+        });
+      });
+
+      return () => {
+        newSocket.close();
+      };
+    }
+  }, [me]);
+
+  // Load followers/following contacts
   useEffect(() => {
     if (me?.username) {
       loadContacts();
     }
   }, [me]);
 
+  // Load message history when active contact changes
+  useEffect(() => {
+    if (activeContact?._id) {
+      loadMessageHistory(activeContact._id);
+    }
+  }, [activeContact]);
+
+  // Scroll to bottom when chats update or active contact changes
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chats, activeContact]);
+
   const loadContacts = async () => {
     setIsLoadingContacts(true);
     try {
-      // Fetch both followers and following list
       const [followersRes, followingRes] = await Promise.allSettled([
         api.getFollowers(me.username),
         api.getFollowing(me.username),
@@ -49,7 +118,7 @@ export default function Messages({ me, showToast }) {
       const uniqueContacts = Array.from(uniqueMap.values());
       setContacts(uniqueContacts);
       // On desktop, auto-select first contact
-      if (uniqueContacts.length > 0 && !activeContact) {
+      if (uniqueContacts.length > 0 && !activeContact && window.innerWidth >= 768) {
         setActiveContact(uniqueContacts[0]);
       }
     } catch (err) {
@@ -57,6 +126,19 @@ export default function Messages({ me, showToast }) {
       showToast('Failed to load contacts', 'error');
     } finally {
       setIsLoadingContacts(false);
+    }
+  };
+
+  const loadMessageHistory = async (otherUserId) => {
+    try {
+      const res = await api.getMessages(otherUserId);
+      const history = res.data || res.messages || res || [];
+      setChats((prev) => ({
+        ...prev,
+        [otherUserId]: history,
+      }));
+    } catch (err) {
+      console.error('Failed to load chat history:', err);
     }
   };
 
@@ -71,21 +153,24 @@ export default function Messages({ me, showToast }) {
 
   const handleSendMessage = (e) => {
     e.preventDefault();
-    if (!inputMessage.trim() || !activeContact) return;
+    if (!inputMessage.trim() || !activeContact || !socket) return;
 
-    const newMsg = {
-      id: Date.now(),
-      sender: 'me',
+    const myId = me._id || me.id;
+    const targetId = activeContact._id || activeContact.id;
+
+    // Send via socket
+    socket.emit('sendMessage', {
+      senderId: myId,
+      receiverId: targetId,
       text: inputMessage.trim(),
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setChats((prev) => ({
-      ...prev,
-      [activeContact.username]: [...(prev[activeContact.username] || []), newMsg],
-    }));
+    });
 
     setInputMessage('');
+  };
+
+  const isOnline = (contact) => {
+    const contactId = contact._id || contact.id;
+    return onlineUsers.includes(contactId);
   };
 
   const filteredContacts = searchQuery.trim()
@@ -96,7 +181,7 @@ export default function Messages({ me, showToast }) {
       )
     : contacts;
 
-  const currentMessages = activeContact ? chats[activeContact.username] || [] : [];
+  const currentMessages = activeContact ? chats[activeContact._id] || [] : [];
 
   return (
     <div className="w-full max-w-5xl mx-auto h-[calc(100vh-80px)] md:h-[calc(100vh-40px)] py-2 px-2 md:px-4 select-none animate-fade-in">
@@ -139,8 +224,9 @@ export default function Messages({ me, showToast }) {
             ) : (
               filteredContacts.map((contact) => {
                 const isActive = activeContact?.username === contact.username;
-                const contactMsgs = chats[contact.username] || [];
+                const contactMsgs = chats[contact._id] || [];
                 const lastMsg = contactMsgs[contactMsgs.length - 1];
+                const online = isOnline(contact);
 
                 return (
                   <div
@@ -152,21 +238,27 @@ export default function Messages({ me, showToast }) {
                         : 'hover:bg-gray-50 dark:hover:bg-neutral-800/50'
                     }`}
                   >
-                    <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-yellow-400 to-purple-600 p-[1.5px] shrink-0">
-                      <div className="w-full h-full rounded-full bg-white dark:bg-neutral-900 p-[1px]">
-                        {contact.profilePicture ? (
-                          <img src={contact.profilePicture} alt={contact.username} className="w-full h-full rounded-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs">
-                            {contact.username?.[0]?.toUpperCase() || 'U'}
-                          </div>
-                        )}
+                    <div className="relative shrink-0">
+                      <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-yellow-400 to-purple-600 p-[1.5px]">
+                        <div className="w-full h-full rounded-full bg-white dark:bg-neutral-900 p-[1px]">
+                          {contact.profilePicture ? (
+                            <img src={contact.profilePicture} alt={contact.username} className="w-full h-full rounded-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full rounded-full bg-neutral-200 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-gray-300 text-xs">
+                              {contact.username?.[0]?.toUpperCase() || 'U'}
+                            </div>
+                          )}
+                        </div>
                       </div>
+                      {/* Online Status Dot */}
+                      {online && (
+                        <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-neutral-900"></span>
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-bold text-gray-900 dark:text-neutral-50 truncate">{contact.username}</p>
                       <p className="text-[11px] text-gray-500 dark:text-neutral-400 truncate">
-                        {lastMsg ? lastMsg.text : contact.fullName || 'Active now'}
+                        {lastMsg ? lastMsg.text : contact.fullName || (online ? 'Active now' : 'Offline')}
                       </p>
                     </div>
                   </div>
@@ -194,7 +286,9 @@ export default function Messages({ me, showToast }) {
                 </div>
                 <div>
                   <h3 className="text-xs font-bold text-gray-900 dark:text-neutral-50">{activeContact.username}</h3>
-                  <p className="text-[10px] text-green-500 font-medium">Active now</p>
+                  <p className={`text-[10px] font-medium ${isOnline(activeContact) ? 'text-green-500' : 'text-gray-400'}`}>
+                    {isOnline(activeContact) ? 'Active now' : 'Offline'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-4 text-gray-600 dark:text-neutral-300">
@@ -222,26 +316,30 @@ export default function Messages({ me, showToast }) {
                   Send a message to start a conversation with {activeContact.username}.
                 </div>
               ) : (
-                currentMessages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${msg.sender === 'me' ? 'items-end' : 'items-start'}`}
-                  >
+                currentMessages.map((msg) => {
+                  const isMe = (msg.sender === (me._id || me.id)) || (msg.sender === 'me');
+                  return (
                     <div
-                      className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
-                        msg.sender === 'me'
-                          ? 'bg-[#0095f6] text-white rounded-br-xs'
-                          : 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-neutral-100 border border-gray-100 dark:border-neutral-700/50 rounded-bl-xs'
-                      }`}
+                      key={msg._id || msg.id}
+                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                     >
-                      {msg.text}
+                      <div
+                        className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
+                          isMe
+                            ? 'bg-[#0095f6] text-white rounded-br-xs'
+                            : 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-neutral-100 border border-gray-100 dark:border-neutral-700/50 rounded-bl-xs'
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
+                      <span className="text-[9px] text-gray-400 mt-1 px-1 flex items-center gap-1">
+                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {isMe && <CheckCheck className="w-3 h-3 text-blue-400" />}
+                      </span>
                     </div>
-                    <span className="text-[9px] text-gray-400 mt-1 px-1 flex items-center gap-1">
-                      {msg.time} {msg.sender === 'me' && <CheckCheck className="w-3 h-3 text-blue-400" />}
-                    </span>
-                  </div>
-                ))
+                  );
+                })
               )}
+              <div ref={messagesEndRef} />
             </div>
 
             {/* Input Bar */}
@@ -280,7 +378,9 @@ export default function Messages({ me, showToast }) {
                 </div>
                 <div>
                   <h3 className="text-xs font-bold text-gray-900 dark:text-neutral-50">{activeContact.username}</h3>
-                  <p className="text-[10px] text-green-500 font-medium">Active now</p>
+                  <p className={`text-[10px] font-medium ${isOnline(activeContact) ? 'text-green-500' : 'text-gray-400'}`}>
+                    {isOnline(activeContact) ? 'Active now' : 'Offline'}
+                  </p>
                 </div>
               </div>
 
@@ -310,26 +410,30 @@ export default function Messages({ me, showToast }) {
                   Send a message to start a conversation with {activeContact.username}.
                 </div>
               ) : (
-                currentMessages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex flex-col ${msg.sender === 'me' ? 'items-end' : 'items-start'}`}
-                  >
+                currentMessages.map((msg) => {
+                  const isMe = (msg.sender === (me._id || me.id)) || (msg.sender === 'me');
+                  return (
                     <div
-                      className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
-                        msg.sender === 'me'
-                          ? 'bg-[#0095f6] text-white rounded-br-xs'
-                          : 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-neutral-100 border border-gray-100 dark:border-neutral-700/50 rounded-bl-xs'
-                      }`}
+                      key={msg._id || msg.id}
+                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                     >
-                      {msg.text}
+                      <div
+                        className={`max-w-[70%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
+                          isMe
+                            ? 'bg-[#0095f6] text-white rounded-br-xs'
+                            : 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-neutral-100 border border-gray-100 dark:border-neutral-700/50 rounded-bl-xs'
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
+                      <span className="text-[9px] text-gray-400 mt-1 px-1 flex items-center gap-1">
+                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {isMe && <CheckCheck className="w-3 h-3 text-blue-400" />}
+                      </span>
                     </div>
-                    <span className="text-[9px] text-gray-400 mt-1 px-1 flex items-center gap-1">
-                      {msg.time} {msg.sender === 'me' && <CheckCheck className="w-3 h-3 text-blue-400" />}
-                    </span>
-                  </div>
-                ))
+                  );
+                })
               )}
+              <div ref={messagesEndRef} />
             </div>
 
             {/* Input Bar */}
