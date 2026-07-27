@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
 
-const BASE_URL = 'https://instakilo-production-e198.up.railway.app';
+const BASE_URL = 'https://instakilo-production-b057.up.railway.app';
 
 // Safe default so destructuring never crashes
 const SocketContext = createContext({ socket: null, onlineUsers: [], isConnected: false });
@@ -35,6 +35,7 @@ export function SocketProvider({ children, userId }) {
     const newSocket = io(BASE_URL, {
       query: { userId },
       transports: ['polling', 'websocket'],
+      withCredentials: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,

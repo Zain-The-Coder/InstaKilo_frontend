@@ -1,4 +1,4 @@
-const BASE_URL = 'https://instakilo-production-e198.up.railway.app';
+const BASE_URL = 'https://instakilo-production-b057.up.railway.app';
 
 // Helper to get auth headers with JSON content type
 const getHeaders = () => {
