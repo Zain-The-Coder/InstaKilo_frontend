@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
 
-const BASE_URL = 'https://instakilo-production-b057.up.railway.app';
+const BASE_URL = 'https://instakilo-4sp7.onrender.com';
 
 // Safe default so destructuring never crashes
 const SocketContext = createContext({ socket: null, onlineUsers: [], isConnected: false });
